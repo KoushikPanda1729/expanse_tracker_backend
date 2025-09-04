@@ -13,7 +13,8 @@ export interface IUser extends Document {
   _id: ObjectId;
   name: string;
   email: string;
-  password: string;
+  password?: string;
+  googleId?: string;
   phone?: string;
   profileImage?: string;
   isVerified: boolean;

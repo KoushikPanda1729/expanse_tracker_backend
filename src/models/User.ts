@@ -20,9 +20,14 @@ const userSchema = new Schema<IUser>({
   },
   password: { 
     type: String, 
-    required: [true, 'Password is required'],
+    required: function(this: any) { return !this.googleId; },
     minlength: [6, 'Password must be at least 6 characters'],
     select: false
+  },
+  googleId: {
+    type: String,
+    unique: true,
+    sparse: true
   },
   phone: { 
     type: String, 
@@ -113,7 +118,7 @@ const userSchema = new Schema<IUser>({
 });
 
 userSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) {
+  if (!this.isModified('password') || !this.password) {
     return next();
   }
   
@@ -132,6 +137,7 @@ userSchema.pre('save', function(next) {
 });
 
 userSchema.methods.comparePassword = async function(candidatePassword: string): Promise<boolean> {
+  if (!this.password) return false;
   return bcrypt.compare(candidatePassword, this.password);
 };
 

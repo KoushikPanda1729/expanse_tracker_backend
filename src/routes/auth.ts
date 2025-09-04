@@ -7,7 +7,9 @@ import {
   forgotPassword,
   resetPassword,
   logout,
-  me
+  me,
+  googleAuth,
+  googleCallback
 } from '../controllers/authController';
 import {
   authenticate,
@@ -36,5 +38,9 @@ router.post('/reset-password/:token', authLimiter, validate(resetPasswordValidat
 router.post('/refresh-token', validate(refreshTokenValidation), refreshTokenHandler);
 router.post('/logout', authenticate, logout);
 router.get('/me', authenticate, me);
+
+// Google OAuth routes
+router.get('/google', googleAuth);
+router.get('/google/callback', googleCallback);
 
 export default router;

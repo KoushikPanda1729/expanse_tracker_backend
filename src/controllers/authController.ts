@@ -4,6 +4,7 @@ import { asyncHandler } from '../middleware';
 import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import { AuthRequest } from '../types';
+import passport from '../config/passport';
 
 const generateVerificationCode = (): string => {
   return Math.floor(100000 + Math.random() * 900000).toString();
@@ -452,4 +453,50 @@ export const me = asyncHandler(async (req: AuthRequest, res: Response) => {
       }
     }
   });
+});
+
+export const googleAuth = passport.authenticate('google', {
+  scope: ['profile', 'email']
+});
+
+export const googleCallback = asyncHandler(async (req: Request, res: Response) => {
+  passport.authenticate('google', { session: false }, async (err: any, user: any) => {
+    if (err) {
+      return res.redirect(`${process.env.CLIENT_URL || 'http://localhost:3000'}/login?error=auth_failed`);
+    }
+
+    if (!user) {
+      return res.redirect(`${process.env.CLIENT_URL || 'http://localhost:3000'}/login?error=auth_failed`);
+    }
+
+    try {
+      const accessToken = user.generateAccessToken();
+      const refreshToken = user.generateRefreshToken();
+
+      user.refreshToken = refreshToken;
+      await user.save();
+
+      const accessTokenCookieOptions = {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict' as const,
+        maxAge: 15 * 60 * 1000
+      };
+
+      const refreshTokenCookieOptions = {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict' as const,
+        maxAge: 30 * 24 * 60 * 60 * 1000
+      };
+
+      res.cookie('accessToken', accessToken, accessTokenCookieOptions);
+      res.cookie('refreshToken', refreshToken, refreshTokenCookieOptions);
+
+      res.redirect(`${process.env.CLIENT_URL || 'http://localhost:3000'}/dashboard?auth=success`);
+    } catch (error) {
+      console.error('Google auth callback error:', error);
+      res.redirect(`${process.env.CLIENT_URL || 'http://localhost:3000'}/login?error=auth_failed`);
+    }
+  })(req, res);
 });

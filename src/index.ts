@@ -4,11 +4,13 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
+import passport from 'passport';
 import connectDB from './config/database';
 import routes from './routes';
 import { errorHandler, notFound, globalLimiter } from './middleware';
 import { config } from './utils';
 import path from 'path';
+import './config/passport';
 
 // Validate environment variables
 config.validate();
@@ -66,6 +68,9 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Cookie parsing middleware
 app.use(cookieParser());
+
+// Passport middleware
+app.use(passport.initialize());
 
 // Static file serving for uploads
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
