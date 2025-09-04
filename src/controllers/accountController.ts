@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { Account, Transaction } from '../models';
 import { AuthRequest } from '../types';
 import { asyncHandler } from '../middleware';
+import { createNotification } from './notificationController';
 import mongoose from 'mongoose';
 
 export const getAccounts = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -45,6 +46,25 @@ export const createAccount = asyncHandler(async (req: AuthRequest, res: Response
     color,
     icon
   });
+
+  // Create notification for account creation
+  try {
+    await createNotification(
+      userId!,
+      'New Account Created',
+      `Your ${account.type} account "${account.name}" has been successfully created with a balance of $${account.balance.toFixed(2)}.`,
+      'system',
+      {
+        accountId: account._id,
+        accountName: account.name,
+        accountType: account.type,
+        initialBalance: account.balance
+      }
+    );
+  } catch (notificationError) {
+    console.error('Failed to create account notification:', notificationError);
+    // Don't fail the account creation if notification fails
+  }
 
   res.status(201).json({
     success: true,

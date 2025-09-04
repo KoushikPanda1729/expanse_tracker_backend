@@ -143,9 +143,18 @@ export const refreshToken = async (req: Request, res: Response): Promise<void> =
 
     const decoded = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET!) as { id: string };
     
-    const user = await User.findById(decoded.id);
+    const user = await User.findById(decoded.id).select('+refreshToken');
     
-    if (!user || user.refreshToken !== refreshToken) {
+    if (!user) {
+      res.status(401).json({
+        success: false,
+        message: 'Invalid refresh token'
+      });
+      return;
+    }
+
+    // Check if the refresh token matches the one stored in database
+    if (user.refreshToken !== refreshToken) {
       res.status(401).json({
         success: false,
         message: 'Invalid refresh token'
