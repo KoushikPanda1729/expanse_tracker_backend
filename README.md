@@ -1,12 +1,371 @@
-# Montra Finance API - Frontend Integration Guide
+# Montra Finance API - Expense Tracker Backend
 
-A comprehensive expense tracker backend API built with Node.js, TypeScript, Express, and MongoDB. This guide provides everything a frontend developer needs to integrate with the API.
+A comprehensive expense tracking REST API built with Node.js, TypeScript, Express, and MongoDB.
 
-## 🚀 Quick Start
+## Features
+
+- 🔐 Authentication & Authorization (JWT + OAuth Google)
+- 👤 User Management
+- 💰 Account Management
+- 📊 Transaction Tracking
+- 🏷️ Category Management
+- 💳 Budget Planning
+- 📈 Analytics & Reports
+- 🔄 Money Transfers
+- 🔔 Notifications
+- 📁 File Upload (Cloudinary)
+- 📤 Data Import/Export (CSV)
+
+## Prerequisites
+
+- Node.js (v18+ recommended)
+- MongoDB
+- PM2 (for production deployment)
+
+## Local Development
+
+1. **Clone the repository**
+```bash
+git clone <your-repo-url>
+cd expance_tracker_backend
+```
+
+2. **Install dependencies**
+```bash
+npm install
+```
+
+3. **Create environment file**
+```bash
+cp .env.example .env
+```
+
+4. **Configure environment variables** (see Environment Configuration section)
+
+5. **Run in development mode**
+```bash
+npm run dev
+```
+
+6. **Build for production**
+```bash
+npm run build
+npm start
+```
+
+## AWS Ubuntu Deployment Guide
+
+### 1. Server Setup
+
+**Update system packages:**
+```bash
+sudo apt update
+sudo apt upgrade -y
+```
+
+**Install Node.js (using NodeSource repository):**
+```bash
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt-get install -y nodejs
+```
+
+**Install PM2 globally:**
+```bash
+sudo npm install -g pm2
+```
+
+**Install MongoDB:**
+```bash
+wget -qO - https://www.mongodb.org/static/pgp/server-7.0.asc | sudo apt-key add -
+echo "deb [ arch=amd64,arm64 ] https://repo.mongodb.org/apt/ubuntu jammy/mongodb-org/7.0 multiverse" | sudo tee /etc/apt/sources.list.d/mongodb-org-7.0.list
+sudo apt-get update
+sudo apt-get install -y mongodb-org
+sudo systemctl start mongod
+sudo systemctl enable mongod
+```
+
+**Install Nginx (optional - for reverse proxy):**
+```bash
+sudo apt install nginx -y
+sudo systemctl start nginx
+sudo systemctl enable nginx
+```
+
+### 2. Deploy Application
+
+**Clone your repository:**
+```bash
+cd /home/ubuntu
+git clone <your-repo-url> expance-tracker-api
+cd expance-tracker-api
+```
+
+**Install dependencies:**
+```bash
+npm install
+```
+
+**Create production environment file:**
+```bash
+sudo nano .env
+```
+
+**Build the application:**
+```bash
+npm run build
+```
+
+**Create PM2 ecosystem file:**
+```bash
+nano ecosystem.config.js
+```
+
+Add the following configuration:
+```javascript
+module.exports = {
+  apps: [{
+    name: 'expance-tracker-api',
+    script: 'dist/index.js',
+    cwd: '/home/ubuntu/expanse-tracker-api',
+    instances: 'max',
+    exec_mode: 'cluster',
+    env: {
+      NODE_ENV: 'production',
+      PORT: 3000
+    },
+    error_file: './logs/err.log',
+    out_file: './logs/out.log',
+    log_file: './logs/combined.log',
+    time: true
+  }]
+};
+```
+
+**Create logs directory:**
+```bash
+mkdir logs
+```
+
+**Start the application with PM2:**
+```bash
+pm2 start ecosystem.config.js
+pm2 save
+pm2 startup
+```
+
+### 3. Configure Nginx (Optional but Recommended)
+
+**Create Nginx configuration:**
+```bash
+sudo nano /etc/nginx/sites-available/expanse-tracker-api
+```
+
+Add the following configuration:
+```nginx
+server {
+    listen 80;
+    server_name your-domain.com;
+
+    location / {
+        proxy_pass http://localhost:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+    }
+}
+```
+
+**Enable the site:**
+```bash
+sudo ln -s /etc/nginx/sites-available/expanse-tracker-api /etc/nginx/sites-enabled/
+sudo nginx -t
+sudo systemctl restart nginx
+```
+
+### 4. SSL Certificate (Optional but Recommended)
+
+**Install Certbot:**
+```bash
+sudo apt install certbot python3-certbot-nginx -y
+```
+
+**Get SSL certificate:**
+```bash
+sudo certbot --nginx -d your-domain.com
+```
+
+### 5. Firewall Configuration
+
+**Configure UFW:**
+```bash
+sudo ufw enable
+sudo ufw allow ssh
+sudo ufw allow 'Nginx Full'
+sudo ufw allow 3000  # If not using Nginx
+```
+
+## Environment Configuration
+
+Create a `.env` file with the following variables:
+
+```env
+# Server Configuration
+NODE_ENV=production
+PORT=3000
+
+# Database
+MONGODB_URI=mongodb://localhost:27017/expanse_tracker
+
+# JWT Configuration
+JWT_SECRET=your-super-secret-jwt-key-minimum-32-characters
+JWT_REFRESH_SECRET=your-super-secret-refresh-key-minimum-32-characters
+JWT_EXPIRES_IN=1d
+JWT_REFRESH_EXPIRES_IN=7d
+
+# CORS Configuration
+CORS_ORIGIN=https://your-frontend-domain.com,https://your-app-domain.com
+
+# Google OAuth
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+GOOGLE_CALLBACK_URL=https://your-domain.com/api/auth/google/callback
+
+# Email Configuration (Nodemailer)
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USER=your-email@gmail.com
+EMAIL_PASS=your-app-password
+EMAIL_FROM=your-email@gmail.com
+
+# Cloudinary Configuration
+CLOUDINARY_CLOUD_NAME=your-cloudinary-cloud-name
+CLOUDINARY_API_KEY=your-cloudinary-api-key
+CLOUDINARY_API_SECRET=your-cloudinary-api-secret
+
+# File Upload Configuration
+MAX_FILE_SIZE=10485760  # 10MB in bytes
+UPLOAD_PATH=./uploads
+```
+
+## Production Deployment Scripts
+
+**Create deployment script:**
+```bash
+nano deploy.sh
+```
+
+```bash
+#!/bin/bash
+set -e
+
+echo "🚀 Starting deployment..."
+
+# Pull latest changes
+git pull origin main
+
+# Install dependencies
+npm install
+
+# Build application
+npm run build
+
+# Restart PM2 process
+pm2 restart expance-tracker-api
+
+echo "✅ Deployment completed successfully!"
+```
+
+Make it executable:
+```bash
+chmod +x deploy.sh
+```
+
+## Monitoring and Maintenance
+
+**View PM2 status:**
+```bash
+pm2 status
+pm2 logs expance-tracker-api
+```
+
+**Monitor system resources:**
+```bash
+pm2 monit
+```
+
+**Restart application:**
+```bash
+pm2 restart expance-tracker-api
+```
+
+**View MongoDB logs:**
+```bash
+sudo journalctl -u mongod
+```
+
+**Check Nginx logs:**
+```bash
+sudo tail -f /var/log/nginx/access.log
+sudo tail -f /var/log/nginx/error.log
+```
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/` | API information |
+| GET | `/api/health` | Health check |
+| POST | `/api/auth/register` | User registration |
+| POST | `/api/auth/login` | User login |
+| GET | `/api/auth/google` | Google OAuth |
+| GET | `/api/users/profile` | Get user profile |
+| GET | `/api/accounts` | Get user accounts |
+| POST | `/api/transactions` | Create transaction |
+| GET | `/api/transactions` | Get transactions |
+| GET | `/api/categories` | Get categories |
+| POST | `/api/budgets` | Create budget |
+| GET | `/api/analytics` | Get analytics |
+
+## Security Considerations
+
+- Use strong JWT secrets (minimum 32 characters)
+- Enable HTTPS in production
+- Configure proper CORS origins
+- Use environment variables for sensitive data
+- Enable MongoDB authentication
+- Regular security updates
+- Monitor application logs
+- Use PM2 for process management
+- Configure proper firewall rules
+
+## Troubleshooting
+
+**Application won't start:**
+- Check PM2 logs: `pm2 logs expance-tracker-api`
+- Verify environment variables
+- Check MongoDB connection
+
+**Database connection issues:**
+- Verify MongoDB is running: `sudo systemctl status mongod`
+- Check MongoDB URI in environment
+- Ensure network connectivity
+
+**File upload issues:**
+- Check Cloudinary configuration
+- Verify upload directory permissions
+- Check file size limits
+
+## Frontend Integration
 
 ### Base URL
 ```
 Development: http://localhost:3000/api
+Production: https://your-domain.com/api
 ```
 
 ### Authentication
