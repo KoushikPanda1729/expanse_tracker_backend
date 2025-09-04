@@ -1,544 +1,1155 @@
-# 💰 Montra Finance - Complete Expense Tracker Backend
+# Montra Finance API - Frontend Integration Guide
 
-A comprehensive personal finance management API built with Node.js, Express, TypeScript, and MongoDB. Track expenses, manage budgets, analyze spending patterns, and gain financial insights.
+A comprehensive expense tracker backend API built with Node.js, TypeScript, Express, and MongoDB. This guide provides everything a frontend developer needs to integrate with the API.
 
 ## 🚀 Quick Start
 
-### Prerequisites
-- Node.js 16+ 
-- MongoDB Atlas account (or local MongoDB)
-- Email service (Gmail recommended)
-
-### Installation
-
-1. **Clone and setup:**
-   ```bash
-   git clone <repository-url>
-   cd expance_tracker_backend
-   npm install
-   ```
-
-2. **Environment configuration:**
-   ```bash
-   # Copy and update .env file
-   cp .env.example .env
-   ```
-
-3. **Start the server:**
-   ```bash
-   # Development
-   npm run dev
-   
-   # Production
-   npm run build
-   npm start
-   ```
-
-## 📱 Complete Application Flow
-
-### 🔐 **Phase 1: User Authentication & Setup**
-
-#### Step 1: User Registration
-**Endpoint:** `POST /api/auth/register`
-
-```bash
-curl -X POST http://localhost:3000/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "John Doe",
-    "email": "john@example.com", 
-    "password": "SecurePass123",
-    "phone": "+1234567890"
-  }'
+### Base URL
+```
+Development: http://localhost:3000/api
 ```
 
-**Response:**
-```json
+### Authentication
+The API uses JWT tokens for authentication. Include the token in the Authorization header:
+```
+Authorization: Bearer <access_token>
+```
+
+## 📋 Table of Contents
+
+- [Authentication Flow](#authentication-flow)
+- [API Endpoints](#api-endpoints)
+  - [Authentication](#authentication)
+  - [Users](#users)
+  - [Accounts](#accounts)
+  - [Transactions](#transactions)
+  - [Categories](#categories)
+  - [Budgets](#budgets)
+  - [Analytics](#analytics)
+  - [File Upload](#file-upload)
+  - [Data Import/Export](#data-importexport)
+- [Data Models](#data-models)
+- [Error Handling](#error-handling)
+- [Rate Limiting](#rate-limiting)
+
+## 🔐 Authentication Flow
+
+### 1. User Registration
+```javascript
+POST /api/auth/register
+Content-Type: application/json
+
+{
+  "name": "John Doe",
+  "email": "john@example.com",
+  "password": "password123"
+}
+
+// Response
 {
   "success": true,
-  "message": "User registered successfully. Please check your email for verification code.",
+  "message": "Registration successful. Please verify your email.",
   "data": {
     "user": {
-      "id": "user_id_here",
+      "id": "64f8a123b456c789d012e345",
       "name": "John Doe",
       "email": "john@example.com",
-      "phone": "+1234567890",
       "isVerified": false
     }
   }
 }
 ```
 
-**📧 What happens next:**
-- A 6-digit OTP is sent to the user's email
-- User account is created but remains unverified
-- Check your email inbox for the verification code
+### 2. Email Verification
+```javascript
+POST /api/auth/verify-email
+Content-Type: application/json
 
-#### Step 2: Email Verification (OTP)
-**Endpoint:** `POST /api/auth/verify-email`
+{
+  "email": "john@example.com",
+  "verificationCode": "123456"
+}
 
-**⚠️ Important:** Check the server console/logs for the OTP code during development.
-
-```bash
-curl -X POST http://localhost:3000/api/auth/verify-email \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "john@example.com",
-    "verificationCode": "123456"
-  }'
-```
-
-**Response:**
-```json
+// Response
 {
   "success": true,
-  "message": "Email verified successfully",
+  "message": "Email verified successfully"
+}
+```
+
+### 3. User Login
+```javascript
+POST /api/auth/login
+Content-Type: application/json
+
+{
+  "email": "john@example.com",
+  "password": "password123"
+}
+
+// Response
+{
+  "success": true,
+  "message": "Login successful",
   "data": {
     "user": {
-      "id": "user_id_here",
-      "name": "John Doe", 
+      "id": "64f8a123b456c789d012e345",
+      "name": "John Doe",
       "email": "john@example.com",
-      "isVerified": true,
-      "preferences": {
-        "currency": "USD",
-        "language": "EN",
-        "theme": "light"
-      }
+      "isVerified": true
     },
-    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-    "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    "tokens": {
+      "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+      "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+    }
   }
 }
 ```
 
-**✅ Account is now verified and ready to use!**
+### 4. Token Refresh
+```javascript
+POST /api/auth/refresh-token
+Content-Type: application/json
 
-#### Step 3: Login (For Returning Users)
-**Endpoint:** `POST /api/auth/login`
+{
+  "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+}
 
-```bash
-curl -X POST http://localhost:3000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "john@example.com",
-    "password": "SecurePass123"
-  }'
+// Response
+{
+  "success": true,
+  "data": {
+    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  }
+}
 ```
 
-**💡 Save the tokens:** Store `accessToken` and `refreshToken` for API requests.
+## 📚 API Endpoints
 
-### 🏦 **Phase 2: Account Setup**
+### Authentication
 
-#### Step 4: Create Default Categories
-**Endpoint:** `POST /api/categories/default`
+#### Register User
+- **POST** `/api/auth/register`
+- **Body:** `{ name, email, password }`
+- **Response:** User object without password
 
-```bash
-curl -X POST http://localhost:3000/api/categories/default \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+#### Verify Email
+- **POST** `/api/auth/verify-email`
+- **Body:** `{ email, verificationCode }`
+
+#### Login
+- **POST** `/api/auth/login`
+- **Body:** `{ email, password }`
+- **Response:** User object + tokens
+
+#### Forgot Password
+- **POST** `/api/auth/forgot-password`
+- **Body:** `{ email }`
+
+#### Reset Password
+- **POST** `/api/auth/reset-password/:token`
+- **Body:** `{ password }`
+
+#### Logout
+- **POST** `/api/auth/logout`
+- **Auth:** Required
+
+#### Get Current User
+- **GET** `/api/auth/me`
+- **Auth:** Required
+
+### Users
+
+#### Get Profile
+```javascript
+GET /api/users/profile
+Authorization: Bearer <token>
+
+// Response
+{
+  "success": true,
+  "data": {
+    "user": {
+      "id": "64f8a123b456c789d012e345",
+      "name": "John Doe",
+      "email": "john@example.com",
+      "phone": "+1234567890",
+      "profileImage": "https://cloudinary.com/image.jpg",
+      "preferences": {
+        "currency": "USD",
+        "language": "EN",
+        "theme": "light",
+        "notifications": {
+          "expenseAlert": true,
+          "budgetAlert": true,
+          "tipsTricks": true
+        },
+        "security": {
+          "pinEnabled": false,
+          "fingerprintEnabled": false,
+          "faceIdEnabled": false
+        }
+      }
+    }
+  }
+}
 ```
 
-**Response:** Creates 16 default categories (Food, Transportation, Salary, etc.)
+#### Update Profile
+```javascript
+PUT /api/users/profile
+Authorization: Bearer <token>
+Content-Type: application/json
 
-#### Step 5: Create Financial Accounts
-**Endpoint:** `POST /api/accounts`
-
-```bash
-# Create a wallet account
-curl -X POST http://localhost:3000/api/accounts \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "My Wallet",
-    "type": "wallet",
-    "balance": 1000,
-    "color": "#4CAF50",
-    "icon": "💼"
-  }'
-
-# Create a bank account  
-curl -X POST http://localhost:3000/api/accounts \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Chase Checking",
-    "type": "bank", 
-    "balance": 5000,
-    "color": "#2196F3",
-    "icon": "🏦"
-  }'
+{
+  "name": "John Smith",
+  "phone": "+1987654321"
+}
 ```
 
-### 💸 **Phase 3: Transaction Management**
+#### Update Preferences
+```javascript
+PUT /api/users/preferences
+Authorization: Bearer <token>
+Content-Type: application/json
 
-#### Step 6: Record Transactions
-
-**Add an Expense:**
-```bash
-curl -X POST http://localhost:3000/api/transactions \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "accountId": "ACCOUNT_ID_FROM_STEP_5",
-    "categoryId": "FOOD_CATEGORY_ID",
-    "type": "expense",
-    "amount": 25.50,
-    "description": "Lunch at Italian restaurant",
-    "date": "2024-01-15T12:30:00.000Z"
-  }'
+{
+  "currency": "EUR",
+  "language": "ES",
+  "theme": "dark",
+  "notifications": {
+    "expenseAlert": false,
+    "budgetAlert": true,
+    "tipsTricks": false
+  },
+  "security": {
+    "pinEnabled": true,
+    "fingerprintEnabled": true,
+    "faceIdEnabled": false
+  }
+}
 ```
 
-**Add Income:**
-```bash
-curl -X POST http://localhost:3000/api/transactions \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "accountId": "ACCOUNT_ID_FROM_STEP_5",
-    "categoryId": "SALARY_CATEGORY_ID",
-    "type": "income",
-    "amount": 3000,
-    "description": "Monthly salary",
-    "date": "2024-01-01T09:00:00.000Z"
-  }'
+#### Upload Avatar
+```javascript
+POST /api/users/upload-avatar
+Authorization: Bearer <token>
+Content-Type: multipart/form-data
+
+FormData: avatar (file)
 ```
 
-**Transfer Between Accounts:**
-```bash
-curl -X POST http://localhost:3000/api/transfers \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "fromAccountId": "WALLET_ACCOUNT_ID",
-    "toAccountId": "BANK_ACCOUNT_ID", 
-    "amount": 100,
-    "description": "Transfer to savings",
-    "date": "2024-01-15T10:00:00.000Z"
-  }'
+### Accounts
+
+#### Get All Accounts
+```javascript
+GET /api/accounts
+Authorization: Bearer <token>
+
+// Response
+{
+  "success": true,
+  "data": {
+    "accounts": [
+      {
+        "id": "64f8a123b456c789d012e345",
+        "name": "Main Wallet",
+        "type": "wallet",
+        "balance": 2500.50,
+        "color": "#4CAF50",
+        "icon": "wallet",
+        "isActive": true,
+        "createdAt": "2023-09-06T10:30:00.000Z",
+        "updatedAt": "2023-09-06T10:30:00.000Z"
+      }
+    ],
+    "totalBalance": 2500.50
+  }
+}
 ```
 
-#### Step 7: Upload Receipt (Optional)
-```bash
-curl -X POST http://localhost:3000/api/transactions/upload-receipt \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -F "receipt=@/path/to/receipt.jpg"
+#### Create Account
+```javascript
+POST /api/accounts
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "name": "Savings Account",
+  "type": "bank",
+  "balance": 1000.00,
+  "color": "#2196F3",
+  "icon": "bank"
+}
 ```
 
-### 📊 **Phase 4: Budget Management**
+#### Get Account by ID
+```javascript
+GET /api/accounts/:id
+Authorization: Bearer <token>
 
-#### Step 8: Create Budgets
-```bash
-curl -X POST http://localhost:3000/api/budgets \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Monthly Food Budget",
-    "amount": 500,
-    "period": "monthly",
-    "categories": ["FOOD_CATEGORY_ID", "DINING_CATEGORY_ID"],
-    "alertThreshold": 80,
-    "startDate": "2024-01-01T00:00:00.000Z",
-    "endDate": "2024-01-31T23:59:59.000Z"
-  }'
+// Response
+{
+  "success": true,
+  "data": {
+    "account": {
+      "id": "64f8a123b456c789d012e345",
+      "name": "Main Wallet",
+      "type": "wallet",
+      "balance": 2500.50,
+      "color": "#4CAF50",
+      "icon": "wallet",
+      "isActive": true
+    }
+  }
+}
 ```
 
-#### Step 9: Monitor Budget Progress
-```bash
-curl -X GET http://localhost:3000/api/budgets/BUDGET_ID/progress \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+#### Update Account
+```javascript
+PUT /api/accounts/:id
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "name": "Updated Wallet",
+  "color": "#FF9800",
+  "icon": "credit-card"
+}
 ```
 
-### 📈 **Phase 5: Analytics & Insights**
-
-#### Step 10: Access Financial Dashboard
-```bash
-curl -X GET "http://localhost:3000/api/analytics/dashboard?period=30d" \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+#### Delete Account
+```javascript
+DELETE /api/accounts/:id
+Authorization: Bearer <token>
 ```
 
-**Response includes:**
-- Total balance across all accounts
-- Income vs expenses summary  
-- Category-wise spending breakdown
-- Recent transactions
-- Budget progress
-- Savings rate calculation
-
-#### Step 11: Get Detailed Analytics
-
-**Spending Summary:**
-```bash
-curl -X GET "http://localhost:3000/api/analytics/spending-summary?period=30d&groupBy=day" \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+#### Get Account Transactions
+```javascript
+GET /api/accounts/:id/transactions?page=1&limit=10&startDate=2023-09-01&endDate=2023-09-30
+Authorization: Bearer <token>
 ```
 
-**Category Breakdown:**
-```bash
-curl -X GET "http://localhost:3000/api/analytics/category-breakdown?period=30d&type=expense" \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+### Transactions
+
+#### Get All Transactions
+```javascript
+GET /api/transactions?page=1&limit=10&startDate=2023-09-01&endDate=2023-09-30&type=expense
+Authorization: Bearer <token>
+
+// Response
+{
+  "success": true,
+  "data": {
+    "transactions": [
+      {
+        "id": "64f8a123b456c789d012e345",
+        "accountId": "64f8a123b456c789d012e344",
+        "categoryId": "64f8a123b456c789d012e343",
+        "type": "expense",
+        "amount": 50.00,
+        "description": "Grocery shopping",
+        "date": "2023-09-06T14:30:00.000Z",
+        "attachments": [],
+        "isRecurring": false,
+        "account": {
+          "name": "Main Wallet",
+          "type": "wallet"
+        },
+        "category": {
+          "name": "Food",
+          "color": "#FF5722"
+        }
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 10,
+      "total": 25,
+      "pages": 3
+    },
+    "summary": {
+      "totalIncome": 3000.00,
+      "totalExpense": 1250.00,
+      "netAmount": 1750.00
+    }
+  }
+}
 ```
 
-**Financial Health Score:**
-```bash
-curl -X GET http://localhost:3000/api/analytics/financial-health \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+#### Create Transaction
+```javascript
+POST /api/transactions
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "accountId": "64f8a123b456c789d012e344",
+  "categoryId": "64f8a123b456c789d012e343",
+  "type": "expense",
+  "amount": 75.50,
+  "description": "Dinner at restaurant",
+  "date": "2023-09-06T19:30:00.000Z"
+}
 ```
 
-**Trends Analysis:**
-```bash
-curl -X GET "http://localhost:3000/api/analytics/trends?period=90d" \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+#### Create Transaction with Attachment
+```javascript
+POST /api/transactions/with-attachment
+Authorization: Bearer <token>
+Content-Type: multipart/form-data
+
+FormData:
+- accountId: "64f8a123b456c789d012e344"
+- categoryId: "64f8a123b456c789d012e343"
+- type: "expense"
+- amount: 75.50
+- description: "Dinner with receipt"
+- date: "2023-09-06T19:30:00.000Z"
+- attachment: (file)
 ```
 
-### ⚙️ **Phase 6: Personalization**
+#### Bulk Create Transactions
+```javascript
+POST /api/transactions/bulk
+Authorization: Bearer <token>
+Content-Type: application/json
 
-#### Step 12: Customize Settings
-
-**Update Currency:**
-```bash
-curl -X PUT http://localhost:3000/api/settings/currency \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"currency": "EUR"}'
+{
+  "transactions": [
+    {
+      "accountId": "64f8a123b456c789d012e344",
+      "categoryId": "64f8a123b456c789d012e343",
+      "type": "expense",
+      "amount": 25.00,
+      "description": "Coffee",
+      "date": "2023-09-06T08:00:00.000Z"
+    },
+    {
+      "accountId": "64f8a123b456c789d012e344",
+      "categoryId": "64f8a123b456c789d012e342",
+      "type": "income",
+      "amount": 500.00,
+      "description": "Freelance payment",
+      "date": "2023-09-06T10:00:00.000Z"
+    }
+  ]
+}
 ```
 
-**Update Theme:**
-```bash
-curl -X PUT http://localhost:3000/api/settings/theme \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"theme": "dark"}'
+#### Search Transactions
+```javascript
+GET /api/transactions/search?query=coffee&limit=10
+Authorization: Bearer <token>
 ```
 
-**Update Profile:**
-```bash
-curl -X PUT http://localhost:3000/api/users/profile \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "John Updated",
-    "phone": "+1234567891"
-  }'
+#### Get Recurring Transactions
+```javascript
+GET /api/transactions/recurring
+Authorization: Bearer <token>
 ```
 
-### 🔔 **Phase 7: Notifications**
+### Categories
 
-#### Step 13: Setup Push Notifications
-```bash
-curl -X POST http://localhost:3000/api/notifications/fcm-token \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"fcmToken": "your-fcm-token-here"}'
+#### Get All Categories
+```javascript
+GET /api/categories?type=expense
+Authorization: Bearer <token>
+
+// Response
+{
+  "success": true,
+  "data": {
+    "categories": [
+      {
+        "id": "64f8a123b456c789d012e345",
+        "name": "Food & Dining",
+        "type": "expense",
+        "color": "#FF5722",
+        "icon": "restaurant",
+        "isDefault": false,
+        "transactionCount": 25,
+        "totalAmount": 750.00
+      }
+    ]
+  }
+}
 ```
 
-#### Step 14: Get Notifications
-```bash
-curl -X GET http://localhost:3000/api/notifications \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN"
+#### Create Category
+```javascript
+POST /api/categories
+Authorization: Bearer <token>
+Content-Type: application/json
+
+{
+  "name": "Entertainment",
+  "type": "expense",
+  "color": "#9C27B0",
+  "icon": "movie"
+}
 ```
 
-### 💾 **Phase 8: Data Management**
+#### Get Default Categories
+```javascript
+GET /api/categories/default
+Authorization: Bearer <token>
 
-#### Step 15: Export Your Data
-```bash
-# Export as JSON
-curl -X POST http://localhost:3000/api/data/export \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "format": "json",
-    "dataTypes": ["accounts", "categories", "transactions", "budgets"]
-  }'
-
-# Export as CSV  
-curl -X POST http://localhost:3000/api/data/export \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "format": "csv",
-    "dataTypes": ["transactions"]
-  }'
+// Response
+{
+  "success": true,
+  "data": {
+    "categories": [
+      {
+        "name": "Food",
+        "type": "expense",
+        "color": "#FF5722",
+        "icon": "restaurant"
+      },
+      {
+        "name": "Transportation",
+        "type": "expense",
+        "color": "#2196F3",
+        "icon": "car"
+      }
+    ]
+  }
+}
 ```
 
-## 🔐 Authentication & Security
-
-### Token Management
-
-**Access Token:** Short-lived (15 minutes) - Used for API requests
-**Refresh Token:** Long-lived (7 days) - Used to get new access tokens
-
-### Refresh Access Token
-```bash
-curl -X POST http://localhost:3000/api/auth/refresh-token \
-  -H "Content-Type: application/json" \
-  -d '{"refreshToken": "YOUR_REFRESH_TOKEN"}'
+#### Create Default Categories
+```javascript
+POST /api/categories/default
+Authorization: Bearer <token>
 ```
 
-### Password Reset Flow
+#### Bulk Create Categories
+```javascript
+POST /api/categories/bulk-create
+Authorization: Bearer <token>
+Content-Type: application/json
 
-1. **Request Reset:**
-```bash
-curl -X POST http://localhost:3000/api/auth/forgot-password \
-  -H "Content-Type: application/json" \
-  -d '{"email": "john@example.com"}'
+{
+  "categories": [
+    {
+      "name": "Health",
+      "type": "expense",
+      "color": "#4CAF50",
+      "icon": "medical"
+    },
+    {
+      "name": "Education",
+      "type": "expense",
+      "color": "#FF9800",
+      "icon": "school"
+    }
+  ]
+}
 ```
 
-2. **Check email for reset link**
+### Budgets
 
-3. **Reset Password:**
-```bash
-curl -X POST http://localhost:3000/api/auth/reset-password/RESET_TOKEN \
-  -H "Content-Type: application/json" \
-  -d '{"password": "NewSecurePass123"}'
+#### Get All Budgets
+```javascript
+GET /api/budgets?isActive=true&period=monthly
+Authorization: Bearer <token>
+
+// Response
+{
+  "success": true,
+  "data": {
+    "budgets": [
+      {
+        "id": "64f8a123b456c789d012e345",
+        "name": "Monthly Food Budget",
+        "amount": 500.00,
+        "spent": 275.50,
+        "remaining": 224.50,
+        "percentage": 55.1,
+        "period": "monthly",
+        "startDate": "2023-09-01T00:00:00.000Z",
+        "endDate": "2023-09-30T23:59:59.000Z",
+        "categories": ["64f8a123b456c789d012e343"],
+        "isActive": true,
+        "alertThreshold": 80
+      }
+    ]
+  }
+}
 ```
 
-## 📊 Key Features Overview
+#### Create Budget
+```javascript
+POST /api/budgets
+Authorization: Bearer <token>
+Content-Type: application/json
 
-### 💰 **Financial Management**
-- **Multi-Account Support:** Wallet, Bank, PayPal, Chase, Citi
-- **Transaction Types:** Income, Expense, Transfers
-- **Categories:** 16+ default categories + custom categories
-- **Receipt Management:** Upload and attach receipts to transactions
-- **Recurring Transactions:** Set up automatic recurring income/expenses
-
-### 📈 **Budgeting & Analytics**
-- **Flexible Budgets:** Weekly, monthly, yearly periods
-- **Budget Alerts:** Customizable threshold notifications
-- **Financial Health Score:** AI-powered financial health assessment
-- **Trend Analysis:** Track spending patterns over time
-- **Category Insights:** Detailed breakdown of spending by category
-- **Cash Flow Analysis:** Monitor money flow over time
-
-### 🔧 **Customization**
-- **Multi-Currency:** Support for USD, EUR, GBP, INR, JPY, CAD, AUD, CNY
-- **Multi-Language:** English, Spanish, French, German, Italian, Portuguese, Russian, Japanese, Korean, Chinese
-- **Themes:** Light, Dark, Device-default
-- **Notifications:** Customizable push notification preferences
-
-### 🛡️ **Security Features**
-- **JWT Authentication:** Access and refresh token system
-- **Email Verification:** OTP-based email verification
-- **Password Security:** Bcrypt hashing with salt rounds
-- **Rate Limiting:** Protection against API abuse
-- **Input Validation:** Comprehensive request validation
-- **File Upload Security:** Type and size restrictions
-
-## 📱 Mobile App Integration
-
-### Push Notifications
-The API supports Firebase Cloud Messaging (FCM) for push notifications:
-
-```bash
-# Update FCM token
-curl -X POST http://localhost:3000/api/notifications/fcm-token \
-  -H "Authorization: Bearer YOUR_ACCESS_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"fcmToken": "fcm-token-from-mobile-app"}'
+{
+  "name": "Monthly Entertainment Budget",
+  "amount": 200.00,
+  "period": "monthly",
+  "categories": ["64f8a123b456c789d012e341", "64f8a123b456c789d012e342"],
+  "alertThreshold": 75,
+  "startDate": "2023-09-01T00:00:00.000Z",
+  "endDate": "2023-09-30T23:59:59.000Z"
+}
 ```
 
-### Real-time Updates
-- Budget alerts when spending exceeds thresholds
-- Transaction confirmations
-- Weekly/monthly spending summaries
-- Financial tips and insights
+#### Get Budget Progress
+```javascript
+GET /api/budgets/:id/progress
+Authorization: Bearer <token>
 
-## 🧪 Testing with Postman
-
-1. **Import Collection:** Use the provided Postman collection
-2. **Set Environment:** Import and select the Montra Finance environment  
-3. **Follow the Flow:** Start with registration → verification → login
-4. **Auto-populated Variables:** IDs are automatically saved during testing
-
-## 🚨 Important Notes
-
-### OTP Verification During Development
-- **Email OTP codes are logged to console** during development
-- Check your server logs to see the verification code
-- In production, users will receive emails with OTP codes
-
-### Environment Variables
-Required variables in `.env`:
-```env
-MONGODB_URI=your_mongodb_connection_string
-JWT_ACCESS_SECRET=your_super_secret_access_key
-JWT_REFRESH_SECRET=your_super_secret_refresh_key
-EMAIL_HOST=smtp.gmail.com
-EMAIL_USER=your_email@gmail.com  
-EMAIL_PASS=your_app_password
+// Response
+{
+  "success": true,
+  "data": {
+    "budget": {
+      "id": "64f8a123b456c789d012e345",
+      "name": "Monthly Food Budget",
+      "amount": 500.00,
+      "spent": 275.50,
+      "remaining": 224.50,
+      "percentage": 55.1,
+      "dailyAverage": 9.18,
+      "projectedSpending": 276.54,
+      "status": "on_track",
+      "daysRemaining": 24,
+      "transactions": [
+        {
+          "date": "2023-09-06",
+          "amount": 45.50,
+          "description": "Grocery store"
+        }
+      ]
+    }
+  }
+}
 ```
 
-### Rate Limits
-- **General API:** 100 requests per 15 minutes
-- **Auth Endpoints:** 5 requests per 15 minutes  
-- **File Uploads:** 10 requests per 15 minutes
+#### Get Budget Alerts
+```javascript
+GET /api/budgets/alerts
+Authorization: Bearer <token>
 
-## 🏗️ Architecture
-
+// Response
+{
+  "success": true,
+  "data": {
+    "alerts": [
+      {
+        "budgetId": "64f8a123b456c789d012e345",
+        "budgetName": "Monthly Food Budget",
+        "type": "warning",
+        "message": "You've spent 85% of your food budget",
+        "percentage": 85.2,
+        "amount": 426.00,
+        "remaining": 74.00
+      }
+    ]
+  }
+}
 ```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Mobile App    │    │   Web App       │    │   Admin Panel   │
-└─────────┬───────┘    └─────────┬───────┘    └─────────┬───────┘
-          │                      │                      │
-          └──────────────────────┼──────────────────────┘
-                                 │
-                    ┌─────────────▼───────────────┐
-                    │     Montra Finance API      │
-                    │   (Express + TypeScript)    │
-                    └─────────────┬───────────────┘
-                                 │
-                    ┌─────────────▼───────────────┐
-                    │       MongoDB Atlas         │
-                    │     (Database + Storage)    │
-                    └─────────────────────────────┘
+
+### Analytics
+
+#### Get Dashboard Data
+```javascript
+GET /api/analytics/dashboard?period=30d
+Authorization: Bearer <token>
+
+// Response
+{
+  "success": true,
+  "data": {
+    "overview": {
+      "totalIncome": 5000.00,
+      "totalExpense": 3250.00,
+      "netAmount": 1750.00,
+      "savingsRate": 35.0
+    },
+    "accountBalances": [
+      {
+        "accountId": "64f8a123b456c789d012e344",
+        "name": "Main Wallet",
+        "balance": 2500.50,
+        "percentage": 62.5
+      }
+    ],
+    "categoryBreakdown": [
+      {
+        "categoryId": "64f8a123b456c789d012e343",
+        "name": "Food",
+        "amount": 750.00,
+        "percentage": 23.1,
+        "transactionCount": 25
+      }
+    ],
+    "recentTransactions": [],
+    "budgetStatus": [
+      {
+        "budgetId": "64f8a123b456c789d012e345",
+        "name": "Monthly Food Budget",
+        "spent": 275.50,
+        "amount": 500.00,
+        "percentage": 55.1,
+        "status": "on_track"
+      }
+    ]
+  }
+}
 ```
 
-## 🤝 Support
+#### Get Spending Summary
+```javascript
+GET /api/analytics/spending-summary?period=30d&groupBy=category
+Authorization: Bearer <token>
 
-For issues and questions:
-- Check the API health: `GET /api/health`
-- Review server logs for debugging
-- Test with Postman collection first
-- Verify environment variables are set correctly
+// Response
+{
+  "success": true,
+  "data": {
+    "totalSpending": 3250.00,
+    "breakdown": [
+      {
+        "category": {
+          "id": "64f8a123b456c789d012e343",
+          "name": "Food & Dining",
+          "color": "#FF5722"
+        },
+        "amount": 750.00,
+        "percentage": 23.1,
+        "transactionCount": 25,
+        "averageTransaction": 30.00
+      }
+    ],
+    "trends": {
+      "previousPeriod": 2800.00,
+      "change": 450.00,
+      "changePercentage": 16.1
+    }
+  }
+}
+```
 
-## 📄 License
+#### Get Income Summary
+```javascript
+GET /api/analytics/income-summary?period=30d
+Authorization: Bearer <token>
+```
 
-This project is licensed under the ISC License.
+#### Get Category Breakdown
+```javascript
+GET /api/analytics/category-breakdown?period=30d&type=expense
+Authorization: Bearer <token>
+```
+
+#### Get Financial Trends
+```javascript
+GET /api/analytics/trends?period=6m&groupBy=month
+Authorization: Bearer <token>
+
+// Response
+{
+  "success": true,
+  "data": {
+    "trends": [
+      {
+        "period": "2023-04",
+        "income": 4500.00,
+        "expense": 2800.00,
+        "net": 1700.00
+      },
+      {
+        "period": "2023-05",
+        "income": 4800.00,
+        "expense": 3100.00,
+        "net": 1700.00
+      }
+    ],
+    "summary": {
+      "averageIncome": 4650.00,
+      "averageExpense": 2950.00,
+      "averageNet": 1700.00,
+      "trend": "stable"
+    }
+  }
+}
+```
+
+#### Get Financial Health
+```javascript
+GET /api/analytics/financial-health
+Authorization: Bearer <token>
+
+// Response
+{
+  "success": true,
+  "data": {
+    "healthScore": 75,
+    "metrics": {
+      "savingsRate": {
+        "value": 35.0,
+        "target": 20.0,
+        "status": "good",
+        "score": 85
+      },
+      "expenseRatio": {
+        "value": 65.0,
+        "target": 70.0,
+        "status": "good",
+        "score": 80
+      },
+      "budgetAdherence": {
+        "value": 92.0,
+        "target": 80.0,
+        "status": "excellent",
+        "score": 95
+      },
+      "diversification": {
+        "value": 60.0,
+        "target": 70.0,
+        "status": "fair",
+        "score": 65
+      }
+    },
+    "recommendations": [
+      "Consider increasing your emergency fund",
+      "Your budget adherence is excellent, keep it up!",
+      "Try to diversify your expense categories"
+    ]
+  }
+}
+```
+
+### File Upload
+
+#### Upload Receipt
+```javascript
+POST /api/upload/receipt
+Authorization: Bearer <token>
+Content-Type: multipart/form-data
+
+FormData: receipt (file)
+
+// Response
+{
+  "success": true,
+  "data": {
+    "file": {
+      "public_id": "receipts/abc123def456",
+      "secure_url": "https://res.cloudinary.com/...",
+      "resource_type": "image",
+      "format": "jpg",
+      "bytes": 154832,
+      "file_type": "image",
+      "original_name": "receipt_20230906.jpg"
+    }
+  }
+}
+```
+
+#### Upload Avatar
+```javascript
+POST /api/upload/avatar
+Authorization: Bearer <token>
+Content-Type: multipart/form-data
+
+FormData: avatar (file)
+```
+
+### Data Import/Export
+
+#### Export Data
+```javascript
+GET /api/data/export?format=csv&type=transactions&startDate=2023-01-01&endDate=2023-12-31
+Authorization: Bearer <token>
+
+// Response: CSV file download
+```
+
+#### Import Data
+```javascript
+POST /api/data/import
+Authorization: Bearer <token>
+Content-Type: multipart/form-data
+
+FormData: file (CSV file)
+
+// Response
+{
+  "success": true,
+  "data": {
+    "imported": 150,
+    "failed": 2,
+    "errors": [
+      {
+        "row": 5,
+        "error": "Invalid date format"
+      },
+      {
+        "row": 12,
+        "error": "Category not found"
+      }
+    ]
+  }
+}
+```
+
+## 📊 Data Models
+
+### User
+```typescript
+interface User {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  profileImage?: string;
+  isVerified: boolean;
+  preferences: {
+    currency: 'USD' | 'EUR' | 'GBP' | 'INR' | 'JPY' | 'CAD' | 'AUD' | 'CNY';
+    language: 'EN' | 'ES' | 'FR' | 'DE' | 'IT' | 'PT' | 'RU' | 'JA' | 'KO' | 'ZH';
+    theme: 'light' | 'dark' | 'device';
+    notifications: {
+      expenseAlert: boolean;
+      budgetAlert: boolean;
+      tipsTricks: boolean;
+    };
+    security: {
+      pinEnabled: boolean;
+      fingerprintEnabled: boolean;
+      faceIdEnabled: boolean;
+    };
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+### Account
+```typescript
+interface Account {
+  id: string;
+  userId: string;
+  name: string;
+  type: 'wallet' | 'bank' | 'chase' | 'paypal' | 'citi';
+  balance: number;
+  color?: string;
+  icon?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+### Transaction
+```typescript
+interface Transaction {
+  id: string;
+  userId: string;
+  accountId: string;
+  categoryId: string;
+  type: 'income' | 'expense' | 'transfer';
+  amount: number;
+  description?: string;
+  date: string;
+  attachments: Attachment[];
+  isRecurring: boolean;
+  recurringConfig?: {
+    frequency: 'daily' | 'weekly' | 'monthly' | 'yearly';
+    interval: number;
+    endDate?: string;
+  };
+  transferToAccountId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+### Category
+```typescript
+interface Category {
+  id: string;
+  userId: string;
+  name: string;
+  type: 'income' | 'expense';
+  color?: string;
+  icon?: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+### Budget
+```typescript
+interface Budget {
+  id: string;
+  userId: string;
+  name: string;
+  amount: number;
+  spent: number;
+  remaining: number;
+  percentage: number;
+  period: 'weekly' | 'monthly' | 'yearly';
+  startDate: string;
+  endDate: string;
+  categories: string[];
+  alertThreshold: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+## ⚠️ Error Handling
+
+The API returns consistent error responses:
+
+```javascript
+// Validation Error (400)
+{
+  "success": false,
+  "message": "Validation failed",
+  "errors": [
+    {
+      "field": "email",
+      "message": "Please provide a valid email address"
+    }
+  ]
+}
+
+// Authentication Error (401)
+{
+  "success": false,
+  "message": "Authentication required"
+}
+
+// Authorization Error (403)
+{
+  "success": false,
+  "message": "Access denied"
+}
+
+// Not Found Error (404)
+{
+  "success": false,
+  "message": "Resource not found"
+}
+
+// Server Error (500)
+{
+  "success": false,
+  "message": "Internal server error"
+}
+```
+
+## 🚦 Rate Limiting
+
+- **Authentication endpoints:** 5 requests per 15 minutes per IP
+- **Upload endpoints:** 10 requests per hour per user
+- **Global limit:** 1000 requests per hour per user
+
+When rate limited, the API returns:
+```javascript
+{
+  "success": false,
+  "message": "Too many requests, please try again later",
+  "retryAfter": 900
+}
+```
+
+## 💡 Frontend Integration Tips
+
+### 1. Token Management
+```javascript
+// Store tokens securely
+localStorage.setItem('accessToken', data.tokens.accessToken);
+localStorage.setItem('refreshToken', data.tokens.refreshToken);
+
+// Axios interceptor for automatic token attachment
+axios.defaults.headers.common['Authorization'] = `Bearer ${accessToken}`;
+
+// Handle token refresh
+axios.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    if (error.response?.status === 401) {
+      try {
+        const refreshToken = localStorage.getItem('refreshToken');
+        const response = await axios.post('/api/auth/refresh-token', {
+          refreshToken
+        });
+        const newAccessToken = response.data.data.accessToken;
+        localStorage.setItem('accessToken', newAccessToken);
+        axios.defaults.headers.common['Authorization'] = `Bearer ${newAccessToken}`;
+        return axios.request(error.config);
+      } catch (refreshError) {
+        // Redirect to login
+        window.location.href = '/login';
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+```
+
+### 2. File Uploads
+```javascript
+const uploadReceipt = async (file) => {
+  const formData = new FormData();
+  formData.append('receipt', file);
+  
+  try {
+    const response = await axios.post('/api/upload/receipt', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data.data.file;
+  } catch (error) {
+    console.error('Upload failed:', error);
+  }
+};
+```
+
+### 3. Pagination
+```javascript
+const getTransactions = async (page = 1, limit = 10, filters = {}) => {
+  const params = new URLSearchParams({
+    page: page.toString(),
+    limit: limit.toString(),
+    ...filters
+  });
+  
+  const response = await axios.get(`/api/transactions?${params}`);
+  return response.data.data;
+};
+```
+
+### 4. Real-time Updates
+Consider implementing WebSocket connections for real-time budget alerts and transaction updates.
+
+### 5. Offline Support
+Implement caching strategies for essential data like categories and account information.
+
+## 🔧 Environment Configuration
+
+Required environment variables for frontend:
+```
+REACT_APP_API_URL=http://localhost:3000/api
+REACT_APP_UPLOAD_MAX_SIZE=10485760
+REACT_APP_SUPPORTED_CURRENCIES=USD,EUR,GBP,INR,JPY,CAD,AUD,CNY
+```
+
+## 📱 Mobile Considerations
+
+- Use secure storage for tokens (Keychain/Keystore)
+- Implement biometric authentication flow
+- Handle network connectivity issues
+- Optimize for offline scenarios
 
 ---
 
-## 🎯 Complete User Journey Example
-
-Here's a complete example of a user's journey from registration to full app usage:
-
-### Day 1: Setup
-```bash
-# 1. Register
-POST /api/auth/register (user data)
-# 2. Verify email  
-POST /api/auth/verify-email (OTP from email/console)
-# 3. Create default categories
-POST /api/categories/default
-# 4. Create accounts
-POST /api/accounts (wallet, bank accounts)
-```
-
-### Day 1-30: Regular Usage  
-```bash
-# Daily: Add transactions
-POST /api/transactions (expenses, income)
-# Weekly: Check budget progress  
-GET /api/budgets/budget-id/progress
-# Monthly: Review analytics
-GET /api/analytics/dashboard?period=30d
-```
-
-### Ongoing: Advanced Features
-```bash
-# Setup budgets
-POST /api/budgets (monthly budgets)
-# Export data
-POST /api/data/export (backup)
-# Customize settings
-PUT /api/settings/* (preferences)
-```
-
-**Start your financial journey today! 💰📊🚀**
+**Need help?** Contact the backend team or check the API health endpoint: `GET /api/health`
