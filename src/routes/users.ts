@@ -4,9 +4,9 @@ import {
   updateProfile,
   updatePreferences,
   updateSecurity,
-  uploadAvatar,
   deleteAccount
 } from '../controllers/userController';
+import { uploadAvatar } from '../controllers/uploadController';
 import {
   authenticate,
   validate,
@@ -110,7 +110,7 @@ router.get('/profile', getProfile);
 router.put('/profile', validate(updateProfileValidation), updateProfile);
 router.put('/preferences', validate(preferencesValidation), updatePreferences);
 router.put('/security', validate(securityValidation), updateSecurity);
-router.post('/upload-avatar', uploadSingle.single('avatar'), uploadAvatar);
+router.post('/upload-avatar', uploadSingle('avatar'), uploadAvatar);
 router.delete('/account', validate(deleteAccountValidation), deleteAccount);
 
 export default router;

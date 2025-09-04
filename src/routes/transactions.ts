@@ -7,9 +7,9 @@ import {
   deleteTransaction,
   bulkCreateTransactions,
   searchTransactions,
-  uploadReceipt,
   getRecurringTransactions
 } from '../controllers/transactionController';
+import { uploadReceipt } from '../controllers/uploadController';
 import {
   authenticate,
   validate,
@@ -69,7 +69,7 @@ router.post('/', validate(transactionValidation), createTransaction);
 router.get('/search', validate(searchValidation), searchTransactions);
 router.get('/recurring', getRecurringTransactions);
 router.post('/bulk', validate(bulkTransactionValidation), bulkCreateTransactions);
-router.post('/upload-receipt', uploadLimiter, uploadSingle.single('receipt'), uploadReceipt);
+router.post('/upload-receipt', uploadLimiter, uploadSingle('receipt'), uploadReceipt);
 
 router.get('/:id', validate(idValidation), getTransaction);
 router.put('/:id', validate([...idValidation, ...transactionValidation]), updateTransaction);

@@ -1,8 +1,7 @@
 import { Response } from 'express';
 import { AuthRequest } from '../types';
 import { asyncHandler } from '../middleware';
-import path from 'path';
-import fs from 'fs';
+import { uploadToCloudinary, deleteFromCloudinary, validateFileType } from '../utils/cloudinary';
 
 export const uploadReceipt = asyncHandler(async (req: AuthRequest, res: Response) => {
   if (!req.file) {
@@ -12,19 +11,36 @@ export const uploadReceipt = asyncHandler(async (req: AuthRequest, res: Response
     });
   }
 
-  const relativePath = path.relative(process.cwd(), req.file.path).replace(/\\/g, '/');
+  try {
+    const fileType = validateFileType(req.file.mimetype);
+    
+    const result = await uploadToCloudinary(req.file.buffer, {
+      folder: `${process.env.CLOUDINARY_FOLDER}/receipts`,
+      resource_type: fileType === 'image' ? 'image' : 'raw',
+    });
 
-  res.json({
-    success: true,
-    message: 'Receipt uploaded successfully',
-    data: {
-      filePath: relativePath,
-      originalName: req.file.originalname,
-      mimetype: req.file.mimetype,
-      size: req.file.size,
-      filename: req.file.filename
-    }
-  });
+    res.json({
+      success: true,
+      message: 'Receipt uploaded successfully',
+      data: {
+        public_id: result.public_id,
+        secure_url: result.secure_url,
+        resource_type: result.resource_type,
+        format: result.format,
+        bytes: result.bytes,
+        width: result.width,
+        height: result.height,
+        file_type: fileType,
+        originalName: req.file.originalname,
+      }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to upload receipt',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
 });
 
 export const uploadAvatar = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -35,216 +51,223 @@ export const uploadAvatar = asyncHandler(async (req: AuthRequest, res: Response)
     });
   }
 
-  const relativePath = path.relative(process.cwd(), req.file.path).replace(/\\/g, '/');
+  try {
+    const result = await uploadToCloudinary(req.file.buffer, {
+      folder: `${process.env.CLOUDINARY_FOLDER}/avatars`,
+      resource_type: 'image',
+      allowed_formats: ['jpg', 'jpeg', 'png', 'gif', 'webp'],
+    });
 
-  res.json({
-    success: true,
-    message: 'Avatar uploaded successfully',
-    data: {
-      filePath: relativePath,
-      originalName: req.file.originalname,
-      mimetype: req.file.mimetype,
-      size: req.file.size,
-      filename: req.file.filename
+    res.json({
+      success: true,
+      message: 'Avatar uploaded successfully',
+      data: {
+        public_id: result.public_id,
+        secure_url: result.secure_url,
+        resource_type: result.resource_type,
+        format: result.format,
+        bytes: result.bytes,
+        width: result.width,
+        height: result.height,
+        file_type: 'image',
+        originalName: req.file.originalname,
+      }
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to upload avatar',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+});
+
+export const uploadSingleFile = asyncHandler(async (req: AuthRequest, res: Response) => {
+  if (!req.file) {
+    return res.status(400).json({
+      success: false,
+      message: 'No file provided',
+    });
+  }
+
+  try {
+    const fileType = validateFileType(req.file.mimetype);
+    const folder = fileType === 'image' ? 'images' : 'documents';
+
+    const result = await uploadToCloudinary(req.file.buffer, {
+      folder: `${process.env.CLOUDINARY_FOLDER}/${folder}`,
+      resource_type: fileType === 'image' ? 'image' : 'raw',
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'File uploaded successfully',
+      data: {
+        public_id: result.public_id,
+        secure_url: result.secure_url,
+        resource_type: result.resource_type,
+        format: result.format,
+        bytes: result.bytes,
+        width: result.width,
+        height: result.height,
+        file_type: fileType,
+        original_name: req.file.originalname,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to upload file',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+});
+
+export const uploadMultipleFiles = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const files = req.files as Express.Multer.File[];
+  
+  if (!files || files.length === 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'No files provided',
+    });
+  }
+
+  try {
+    const uploadPromises = files.map(async (file) => {
+      const fileType = validateFileType(file.mimetype);
+      const folder = fileType === 'image' ? 'images' : 'documents';
+
+      const result = await uploadToCloudinary(file.buffer, {
+        folder: `${process.env.CLOUDINARY_FOLDER}/${folder}`,
+        resource_type: fileType === 'image' ? 'image' : 'raw',
+      });
+
+      return {
+        public_id: result.public_id,
+        secure_url: result.secure_url,
+        resource_type: result.resource_type,
+        format: result.format,
+        bytes: result.bytes,
+        width: result.width,
+        height: result.height,
+        file_type: fileType,
+        original_name: file.originalname,
+      };
+    });
+
+    const uploadResults = await Promise.all(uploadPromises);
+
+    res.status(200).json({
+      success: true,
+      message: `${uploadResults.length} files uploaded successfully`,
+      data: uploadResults,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to upload files',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
+});
+
+export const uploadMixedFiles = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+  
+  if (!files || Object.keys(files).length === 0) {
+    return res.status(400).json({
+      success: false,
+      message: 'No files provided',
+    });
+  }
+
+  try {
+    const uploadResults: { [key: string]: any[] } = {};
+
+    for (const [fieldName, fileArray] of Object.entries(files)) {
+      const fieldResults = await Promise.all(
+        fileArray.map(async (file) => {
+          const fileType = validateFileType(file.mimetype);
+          const folder = fileType === 'image' ? 'images' : 'documents';
+
+          const result = await uploadToCloudinary(file.buffer, {
+            folder: `${process.env.CLOUDINARY_FOLDER}/${folder}`,
+            resource_type: fileType === 'image' ? 'image' : 'raw',
+          });
+
+          return {
+            public_id: result.public_id,
+            secure_url: result.secure_url,
+            resource_type: result.resource_type,
+            format: result.format,
+            bytes: result.bytes,
+            width: result.width,
+            height: result.height,
+            file_type: fileType,
+            original_name: file.originalname,
+          };
+        })
+      );
+
+      uploadResults[fieldName] = fieldResults;
     }
-  });
+
+    res.status(200).json({
+      success: true,
+      message: 'Files uploaded successfully',
+      data: uploadResults,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to upload files',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
 });
 
 export const deleteFile = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { id } = req.params; // This is actually the filename or path
-  const userId = req.user?.id;
+  const { public_id } = req.params;
 
-  // Basic security check - ensure file path doesn't contain .. or other dangerous patterns
-  if (id.includes('..') || id.includes('/') || id.includes('\\')) {
+  if (!public_id) {
     return res.status(400).json({
       success: false,
-      message: 'Invalid file identifier'
+      message: 'Public ID is required',
     });
   }
 
-  // Check in both uploads/receipts and uploads/avatars folders
-  const possiblePaths = [
-    path.join(process.cwd(), 'uploads', 'receipts', id),
-    path.join(process.cwd(), 'uploads', 'avatars', id),
-    path.join(process.cwd(), 'uploads', id)
-  ];
+  try {
+    await deleteFromCloudinary(public_id);
 
-  let fileDeleted = false;
-  let deletedPath = '';
-
-  for (const filePath of possiblePaths) {
-    if (fs.existsSync(filePath)) {
-      try {
-        fs.unlinkSync(filePath);
-        fileDeleted = true;
-        deletedPath = filePath;
-        break;
-      } catch (error) {
-        console.error('Error deleting file:', error);
-      }
-    }
-  }
-
-  if (!fileDeleted) {
-    return res.status(404).json({
+    res.status(200).json({
+      success: true,
+      message: 'File deleted successfully',
+      data: {
+        deleted_public_id: public_id,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
       success: false,
-      message: 'File not found'
+      message: 'Failed to delete file',
+      error: error instanceof Error ? error.message : 'Unknown error',
     });
   }
-
-  res.json({
-    success: true,
-    message: 'File deleted successfully',
-    data: {
-      deletedFile: id,
-      path: deletedPath
-    }
-  });
-});
-
-export const getFileInfo = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { id } = req.params;
-  
-  // Basic security check
-  if (id.includes('..') || id.includes('/') || id.includes('\\')) {
-    return res.status(400).json({
-      success: false,
-      message: 'Invalid file identifier'
-    });
-  }
-
-  const possiblePaths = [
-    path.join(process.cwd(), 'uploads', 'receipts', id),
-    path.join(process.cwd(), 'uploads', 'avatars', id),
-    path.join(process.cwd(), 'uploads', id)
-  ];
-
-  let fileInfo = null;
-  let filePath = '';
-
-  for (const fullPath of possiblePaths) {
-    if (fs.existsSync(fullPath)) {
-      const stats = fs.statSync(fullPath);
-      fileInfo = {
-        filename: id,
-        size: stats.size,
-        created: stats.birthtime,
-        modified: stats.mtime,
-        path: path.relative(process.cwd(), fullPath).replace(/\\/g, '/')
-      };
-      filePath = fullPath;
-      break;
-    }
-  }
-
-  if (!fileInfo) {
-    return res.status(404).json({
-      success: false,
-      message: 'File not found'
-    });
-  }
-
-  res.json({
-    success: true,
-    data: fileInfo
-  });
-});
-
-export const downloadFile = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const { id } = req.params;
-  
-  // Basic security check
-  if (id.includes('..') || id.includes('/') || id.includes('\\')) {
-    return res.status(400).json({
-      success: false,
-      message: 'Invalid file identifier'
-    });
-  }
-
-  const possiblePaths = [
-    path.join(process.cwd(), 'uploads', 'receipts', id),
-    path.join(process.cwd(), 'uploads', 'avatars', id),
-    path.join(process.cwd(), 'uploads', id)
-  ];
-
-  let filePath = '';
-
-  for (const fullPath of possiblePaths) {
-    if (fs.existsSync(fullPath)) {
-      filePath = fullPath;
-      break;
-    }
-  }
-
-  if (!filePath) {
-    return res.status(404).json({
-      success: false,
-      message: 'File not found'
-    });
-  }
-
-  // Set appropriate headers
-  const filename = path.basename(filePath);
-  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-  res.setHeader('Content-Type', 'application/octet-stream');
-
-  // Stream the file
-  const fileStream = fs.createReadStream(filePath);
-  fileStream.pipe(res);
-
-  fileStream.on('error', (error) => {
-    console.error('Error streaming file:', error);
-    if (!res.headersSent) {
-      res.status(500).json({
-        success: false,
-        message: 'Error downloading file'
-      });
-    }
-  });
 });
 
 export const getUploadStats = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const userId = req.user?.id;
-
-  const uploadDirs = [
-    path.join(process.cwd(), 'uploads', 'receipts'),
-    path.join(process.cwd(), 'uploads', 'avatars')
-  ];
-
-  let totalFiles = 0;
-  let totalSize = 0;
-  const filesByType: { [key: string]: number } = {};
-
-  for (const dir of uploadDirs) {
-    if (fs.existsSync(dir)) {
-      const files = fs.readdirSync(dir);
-      
-      for (const file of files) {
-        const filePath = path.join(dir, file);
-        const stats = fs.statSync(filePath);
-        
-        if (stats.isFile()) {
-          totalFiles++;
-          totalSize += stats.size;
-          
-          const ext = path.extname(file).toLowerCase();
-          filesByType[ext] = (filesByType[ext] || 0) + 1;
-        }
-      }
-    }
-  }
-
   res.json({
     success: true,
+    message: 'Upload stats are now managed by Cloudinary',
     data: {
-      totalFiles,
-      totalSize,
-      totalSizeMB: (totalSize / (1024 * 1024)).toFixed(2),
-      filesByType,
-      directories: {
-        receipts: fs.existsSync(uploadDirs[0]) ? fs.readdirSync(uploadDirs[0]).length : 0,
-        avatars: fs.existsSync(uploadDirs[1]) ? fs.readdirSync(uploadDirs[1]).length : 0
-      }
+      note: 'Files are stored in Cloudinary. Check your Cloudinary dashboard for detailed statistics.',
+      cloudinary_folder: process.env.CLOUDINARY_FOLDER,
+      supported_file_types: {
+        images: ['jpeg', 'jpg', 'png', 'gif', 'webp', 'svg'],
+        documents: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'csv']
+      },
+      max_file_size: `${parseInt(process.env.MAX_FILE_SIZE || '5242880') / (1024 * 1024)}MB`
     }
   });
 });

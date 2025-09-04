@@ -177,47 +177,6 @@ export const updateSecurity = asyncHandler(async (req: AuthRequest, res: Respons
   });
 });
 
-export const uploadAvatar = asyncHandler(async (req: AuthRequest, res: Response) => {
-  const userId = req.user?.id;
-
-  if (!req.file) {
-    return res.status(400).json({
-      success: false,
-      message: 'No file uploaded'
-    });
-  }
-
-  const user = await User.findById(userId);
-
-  if (!user) {
-    return res.status(404).json({
-      success: false,
-      message: 'User not found'
-    });
-  }
-
-  // Delete old profile image if exists
-  if (user.profileImage) {
-    const oldImagePath = path.join(process.cwd(), user.profileImage);
-    if (fs.existsSync(oldImagePath)) {
-      fs.unlinkSync(oldImagePath);
-    }
-  }
-
-  // Store relative path
-  const relativePath = path.relative(process.cwd(), req.file.path).replace(/\\/g, '/');
-  user.profileImage = relativePath;
-
-  await user.save();
-
-  res.json({
-    success: true,
-    message: 'Avatar uploaded successfully',
-    data: {
-      profileImage: user.profileImage
-    }
-  });
-});
 
 export const deleteAccount = asyncHandler(async (req: AuthRequest, res: Response) => {
   const { password } = req.body;

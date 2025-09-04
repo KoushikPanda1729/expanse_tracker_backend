@@ -580,26 +580,6 @@ export const searchTransactions = asyncHandler(async (req: AuthRequest, res: Res
   });
 });
 
-export const uploadReceipt = asyncHandler(async (req: AuthRequest, res: Response) => {
-  if (!req.file) {
-    return res.status(400).json({
-      success: false,
-      message: 'No file uploaded'
-    });
-  }
-
-  const relativePath = req.file.path.replace(/\\/g, '/');
-
-  res.json({
-    success: true,
-    message: 'Receipt uploaded successfully',
-    data: {
-      filePath: relativePath,
-      originalName: req.file.originalname,
-      size: req.file.size
-    }
-  });
-});
 
 export const getRecurringTransactions = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user?.id;
