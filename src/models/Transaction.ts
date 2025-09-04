@@ -43,9 +43,15 @@ const transactionSchema = new Schema<ITransaction>({
     required: [true, 'Transaction date is required'],
     index: true
   },
-  attachments: [{ 
-    type: String,
-    maxlength: [500, 'Attachment path cannot exceed 500 characters']
+  attachments: [{
+    public_id: { type: String },
+    secure_url: { type: String },
+    resource_type: { type: String },
+    format: { type: String },
+    bytes: { type: Number },
+    file_type: { type: String, enum: ['image', 'document'] },
+    original_name: { type: String },
+    uploaded_at: { type: Date, default: Date.now }
   }],
   isRecurring: { 
     type: Boolean, 

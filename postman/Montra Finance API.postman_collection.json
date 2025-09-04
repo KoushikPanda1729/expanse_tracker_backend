@@ -647,6 +647,185 @@
 					}
 				},
 				{
+					"name": "Create Expense with Attachment",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{accessToken}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "accountId",
+									"value": "{{accountId}}",
+									"type": "text"
+								},
+								{
+									"key": "categoryId",
+									"value": "{{categoryId}}",
+									"type": "text"
+								},
+								{
+									"key": "type",
+									"value": "expense",
+									"type": "text"
+								},
+								{
+									"key": "amount",
+									"value": "25.50",
+									"type": "text"
+								},
+								{
+									"key": "description",
+									"value": "Lunch with receipt",
+									"type": "text"
+								},
+								{
+									"key": "date",
+									"value": "2024-01-15T12:30:00.000Z",
+									"type": "text"
+								},
+								{
+									"key": "attachment",
+									"type": "file",
+									"src": []
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseUrl}}/transactions/with-attachment",
+							"host": ["{{baseUrl}}"],
+							"path": ["transactions", "with-attachment"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Income with Attachment",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{accessToken}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "accountId",
+									"value": "{{accountId}}",
+									"type": "text"
+								},
+								{
+									"key": "categoryId",
+									"value": "{{categoryId}}",
+									"type": "text"
+								},
+								{
+									"key": "type",
+									"value": "income",
+									"type": "text"
+								},
+								{
+									"key": "amount",
+									"value": "3000",
+									"type": "text"
+								},
+								{
+									"key": "description",
+									"value": "Monthly salary with document",
+									"type": "text"
+								},
+								{
+									"key": "date",
+									"value": "2024-01-01T09:00:00.000Z",
+									"type": "text"
+								},
+								{
+									"key": "attachment",
+									"type": "file",
+									"src": []
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseUrl}}/transactions/with-attachment",
+							"host": ["{{baseUrl}}"],
+							"path": ["transactions", "with-attachment"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Transfer with Attachment",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{accessToken}}"
+							}
+						],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "accountId",
+									"value": "{{accountId}}",
+									"type": "text"
+								},
+								{
+									"key": "categoryId",
+									"value": "{{categoryId}}",
+									"type": "text"
+								},
+								{
+									"key": "type",
+									"value": "transfer",
+									"type": "text"
+								},
+								{
+									"key": "amount",
+									"value": "500",
+									"type": "text"
+								},
+								{
+									"key": "description",
+									"value": "Transfer to savings with documentation",
+									"type": "text"
+								},
+								{
+									"key": "date",
+									"value": "2024-01-15T10:00:00.000Z",
+									"type": "text"
+								},
+								{
+									"key": "transferToAccountId",
+									"value": "{{transferToAccountId}}",
+									"type": "text"
+								},
+								{
+									"key": "attachment",
+									"type": "file",
+									"src": []
+								}
+							]
+						},
+						"url": {
+							"raw": "{{baseUrl}}/transactions/with-attachment",
+							"host": ["{{baseUrl}}"],
+							"path": ["transactions", "with-attachment"]
+						}
+					},
+					"response": []
+				},
+				{
 					"name": "Get Transaction Details",
 					"request": {
 						"method": "GET",

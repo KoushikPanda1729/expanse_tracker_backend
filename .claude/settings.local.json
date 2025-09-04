@@ -28,7 +28,15 @@
       "Read(/D:\\expance_tracker_backend\\src\\controllers/**)",
       "Read(/D:\\expance_tracker_backend\\src\\routes/**)",
       "Read(/D:\\expance_tracker_backend\\src\\utils/**)",
-      "Read(/D:\\expance_tracker_backend\\src\\routes/**)"
+      "Read(/D:\\expance_tracker_backend\\src\\routes/**)",
+      "Read(/D:\\expance_tracker_backend\\postman/**)",
+      "Read(/D:\\expance_tracker_backend\\postman/**)",
+      "Read(/D:\\expance_tracker_backend\\postman/**)",
+      "Read(/D:\\expance_tracker_backend\\postman/**)",
+      "Read(/D:\\expance_tracker_backend\\src\\controllers/**)",
+      "Read(/D:\\expance_tracker_backend\\src\\controllers/**)",
+      "Read(/D:\\expance_tracker_backend\\src\\models/**)",
+      "Read(/D:\\expance_tracker_backend\\postman/**)"
     ],
     "deny": [],
     "ask": []

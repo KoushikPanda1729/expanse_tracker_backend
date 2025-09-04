@@ -2,6 +2,7 @@ import express from 'express';
 import {
   getTransactions,
   createTransaction,
+  createTransactionWithAttachment,
   getTransaction,
   updateTransaction,
   deleteTransaction,
@@ -66,6 +67,7 @@ router.use(authenticate);
 // Transaction routes
 router.get('/', validate([...paginationValidation, ...dateRangeValidation]), getTransactions);
 router.post('/', validate(transactionValidation), createTransaction);
+router.post('/with-attachment', uploadSingle('attachment'), createTransactionWithAttachment);
 router.get('/search', validate(searchValidation), searchTransactions);
 router.get('/recurring', getRecurringTransactions);
 router.post('/bulk', validate(bulkTransactionValidation), bulkCreateTransactions);

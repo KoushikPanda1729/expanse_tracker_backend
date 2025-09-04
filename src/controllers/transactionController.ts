@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { Transaction, Account, Category } from '../models';
 import { AuthRequest } from '../types';
 import { asyncHandler } from '../middleware';
+import { uploadToCloudinary, validateFileType } from '../utils/cloudinary';
 import mongoose from 'mongoose';
 
 export const getTransactions = asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -580,6 +581,128 @@ export const searchTransactions = asyncHandler(async (req: AuthRequest, res: Res
   });
 });
 
+export const createTransactionWithAttachment = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const userId = req.user?.id;
+  const { accountId, categoryId, type, amount, description, date, transferToAccountId } = req.body;
+  const file = req.file;
+
+  // Validate required fields
+  if (!accountId || !categoryId || !type || !amount || !date) {
+    return res.status(400).json({
+      success: false,
+      message: 'Missing required fields: accountId, categoryId, type, amount, date'
+    });
+  }
+
+  // Validate account exists and belongs to user
+  const account = await Account.findOne({ _id: accountId, userId });
+  if (!account) {
+    return res.status(404).json({
+      success: false,
+      message: 'Account not found'
+    });
+  }
+
+  // Validate category exists and belongs to user
+  const category = await Category.findOne({ _id: categoryId, userId });
+  if (!category) {
+    return res.status(404).json({
+      success: false,
+      message: 'Category not found'
+    });
+  }
+
+  // Handle file upload if provided
+  let attachmentData = null;
+  if (file) {
+    try {
+      const fileType = validateFileType(file.mimetype);
+      const folder = type === 'expense' ? 'receipts' : fileType === 'image' ? 'images' : 'documents';
+
+      const uploadResult = await uploadToCloudinary(file.buffer, {
+        folder: `${process.env.CLOUDINARY_FOLDER}/${folder}`,
+        resource_type: fileType === 'image' ? 'image' : 'raw',
+      });
+
+      attachmentData = {
+        public_id: uploadResult.public_id,
+        secure_url: uploadResult.secure_url,
+        resource_type: uploadResult.resource_type,
+        format: uploadResult.format,
+        bytes: uploadResult.bytes,
+        file_type: fileType,
+        original_name: file.originalname,
+      };
+    } catch (error) {
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to upload attachment',
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+  }
+
+  // Create transaction
+  const transactionData: any = {
+    userId,
+    accountId,
+    categoryId,
+    type,
+    amount: parseFloat(amount),
+    description,
+    date: new Date(date),
+  };
+
+  if (attachmentData) {
+    transactionData.attachments = [attachmentData];
+  }
+
+  if (type === 'transfer' && transferToAccountId) {
+    const transferToAccount = await Account.findOne({ _id: transferToAccountId, userId });
+    if (!transferToAccount) {
+      return res.status(404).json({
+        success: false,
+        message: 'Transfer destination account not found'
+      });
+    }
+    transactionData.transferToAccountId = transferToAccountId;
+  }
+
+  const transaction = new Transaction(transactionData);
+  await transaction.save();
+
+  // Update account balances
+  if (type === 'expense') {
+    account.balance -= parseFloat(amount);
+  } else if (type === 'income') {
+    account.balance += parseFloat(amount);
+  } else if (type === 'transfer' && transferToAccountId) {
+    const transferToAccount = await Account.findById(transferToAccountId);
+    if (transferToAccount) {
+      account.balance -= parseFloat(amount);
+      transferToAccount.balance += parseFloat(amount);
+      await transferToAccount.save();
+    }
+  }
+
+  await account.save();
+
+  // Populate transaction details for response
+  await transaction.populate([
+    { path: 'accountId', select: 'name type color' },
+    { path: 'categoryId', select: 'name type color icon' },
+    { path: 'transferToAccountId', select: 'name type color' }
+  ]);
+
+  res.status(201).json({
+    success: true,
+    message: 'Transaction created successfully',
+    data: {
+      transaction,
+      attachment: attachmentData
+    }
+  });
+});
 
 export const getRecurringTransactions = asyncHandler(async (req: AuthRequest, res: Response) => {
   const userId = req.user?.id;
